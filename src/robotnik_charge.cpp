@@ -376,11 +376,17 @@ void RobotnikCharge::handle_charge_steps(std::shared_ptr<Timer>& timer)
       break;
 
     case RobotnikChargeState::Charging:
+      // Charging can be detected while dock or move are still running: stop them before finishing
+      dock_action_client_->async_cancel_all_goals();
+      move_action_client_->async_cancel_all_goals();
       switch_to_state(RobotnikChargeState::Finished, timer);
       send_charge_result(true);
       break;
 
     case RobotnikChargeState::Retry:
+      // Stop a move goal that may still be running (e.g. Moving timeout) before moving backwards.
+      // Cancel only goals sent before now, so the backwards goal sent by retry() is not cancelled.
+      move_action_client_->async_cancel_goals_before(this->now());
       retry();
       switch_to_state(RobotnikChargeState::DeactivateRelay, timer);
       break;
